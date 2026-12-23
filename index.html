@@ -46,6 +46,8 @@
   .bigbtn.alt:hover{background:var(--gold-l)}
   .linkbtn{background:none;border:0;cursor:pointer;color:var(--muted);font-size:14px;margin-top:16px;padding:4px}
   .linkbtn b{color:var(--gold);font-weight:700}
+  .sunnaBtn{display:flex;align-items:center;gap:8px;margin:16px auto 0;padding:8px 16px;border-radius:999px;border:1px solid rgba(139,113,60,.45);background:rgba(255,255,255,.55);color:var(--navy);font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+  .sunnaBtn:hover{background:#fff}.sunnaBtn svg{width:20px;height:20px;color:var(--gold)}
 
   /* ترويسة الحجز */
   .phead{background:linear-gradient(135deg,#f4f1ea 0%,#e6dcc4 60%,#cdbb90 100%);padding:20px 0 18px;box-shadow:0 2px 10px rgba(26,47,85,.08);text-align:center;position:relative}
@@ -371,6 +373,7 @@
     <button class="bigbtn" data-go="book">الانتقال إلى صفحة الحجوزات</button>
     <button class="bigbtn alt" data-go="lookup">الاستعلام عن حالة طلب</button>
     <button class="linkbtn" data-go="login">الانتقال إلى صفحة <b>مسؤول النظام</b></button>
+    <button class="sunnaBtn" type="button" id="sunnaBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/></svg> صناع الأثر</button>
     <div class="demo" id="demoNote1" hidden>نسخة تجريبية: البيانات محفوظة في هذا المتصفح فقط</div>
   </div>
 </section>
@@ -668,6 +671,16 @@
   </form>
 </div></div>
 
+<div class="modal" id="sunnaModal"><div class="box" style="max-width:380px">
+  <button class="x" data-close>×</button>
+  <h2>صناع الأثر</h2>
+  <form id="sunnaForm" novalidate>
+    <div class="fld"><label for="sunnaCode">الرمز السري</label><input class="f" id="sunnaCode" type="password" autocomplete="off" dir="ltr"></div>
+    <div id="sunnaMsg" style="color:#b23a32;font-size:13px;min-height:1.4em;margin-top:6px"></div>
+    <button class="btn" style="margin-top:8px;width:100%">دخول</button>
+  </form>
+</div></div>
+
 <div class="modal" id="detailModal"><div class="box" style="max-width:560px"><button class="x" data-close>×</button><div id="detailBody"></div></div></div>
 <div class="toast" id="toast"></div>
 
@@ -859,6 +872,11 @@ function go(name){
   if(name=="admin") enterAdmin();
 }
 function openModal(s){$(s).classList.add("on")}
+$("#sunnaBtn").onclick=()=>{$("#sunnaCode").value="";$("#sunnaMsg").textContent="";openModal("#sunnaModal");setTimeout(()=>$("#sunnaCode").focus(),50)};
+$("#sunnaForm").onsubmit=e=>{e.preventDefault();
+  const c=$("#sunnaCode").value.replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(/\s|ه|ـ|هـ/g,"");
+  if(c==="1448"){try{sessionStorage.setItem("sunnaOK","1")}catch(_){}location.href="sunna-alathar.html"}
+  else $("#sunnaMsg").textContent="الرمز غير صحيح";};
 function closeModals(){$$(".modal").forEach(m=>m.classList.remove("on"))}
 
 /* ===================== صفحة الحجز العامة ===================== */
