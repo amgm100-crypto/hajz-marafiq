@@ -323,6 +323,7 @@
   .partners{order:3; flex:1 0 100%} .contact{flex:1; width:auto}
   .f-logo{background:#fff; border-radius:16px; padding:10px 14px; line-height:0} .f-logo img{height:92px; width:auto}
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <div id="canvas">
@@ -445,6 +446,14 @@
     <button class="btn" id="closeDrawer">إغلاق</button>
   </div>
   <div class="store-note" id="storeNote">جارٍ الاتصال بالحفظ…</div>
+  <form id="cloudLogin" style="display:none;margin-top:10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#F3FAFE" novalidate>
+    <div style="font-weight:800;color:var(--plum);margin-bottom:8px">دخول مسؤول النظام للحفظ على الإنترنت</div>
+    <input id="clEmail" type="email" dir="ltr" placeholder="البريد الإلكتروني" autocomplete="username" style="width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px">
+    <input id="clPass" type="password" dir="ltr" placeholder="كلمة المرور" autocomplete="current-password" style="width:100%;font:inherit;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:8px">
+    <div id="clMsg" class="store-note" style="color:#B23A32;min-height:1.4em"></div>
+    <button class="btn primary" style="width:100%">دخول</button>
+  </form>
+  <button class="btn" id="cloudLogout" style="display:none;margin-top:8px">تسجيل الخروج</button>
 
   <h4>يوم المسابقة</h4>
   <div class="btns" style="margin-top:0"><button class="btn" id="day1Btn">اليوم الأول</button><button class="btn" id="day2Btn">اليوم الثاني</button></div>
@@ -578,35 +587,91 @@
   }
   function setStoreNote(){
     $('storeNote').textContent = cloud
-      ? 'الحفظ: سحابي مع الصفحة — تظهر البيانات من أي جهاز تفتح منه الصفحة بحسابك، ولا يراها غيرك.'
-      : 'الحفظ: في متصفح هذا الجهاز فقط. نزّل القائمة في نهاية اليوم احتياطاً.';
+      ? 'الحفظ: على الإنترنت ✓ — تظهر البيانات من أي جهاز يُسجَّل فيه دخول مسؤول النظام، ولا يراها غيره.'
+      : 'الحفظ: في متصفح هذا الجهاز فقط. سجّل دخول مسؤول النظام بالأسفل ليُحفظ كل شيء على الإنترنت.';
+    $('cloudLogin').style.display = cloud ? 'none' : '';
+    $('cloudLogout').style.display = cloud ? '' : 'none';
   }
 
+  /* ---- Supabase (موقع حجز المرافق): نفس واجهة db المستخدمة أعلاه ---- */
+  const SB_URL='https://mjdzghubyuusrerwuuov.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1qZHpnaHVieXV1c3Jlcnd1dW92Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ3MzQ3NDEsImV4cCI6MjExMDMxMDc0MX0.FNy1I7IgYdsIjQWaZWDzJBcrW_n-ZmD794-qculVxjE';
+  const sb = (window.supabase && window.supabase.createClient) ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+  function makeDb(){
+    let busyW=0, lastW=0;
+    const w = async fn=>{ busyW++; try{ const r=await fn(); if(r && r.error) throw r.error; return r; } finally{ busyW--; lastW=Date.now(); } };
+    const quiet = ()=> busyW>0 || Date.now()-lastW<1500;
+    const row = (id,b)=>{ const r={id}; for(const k of ['t','day','prize','won','name','phone']) if(k in b) r[k]=b[k]; return r; };
+    const poll = (load, cb, err)=>{ let stop=false, fails=0;
+      const tick = async()=>{ if(stop) return;
+        if(!quiet()){ try{ cb(await load()); fails=0; }catch(e){ if(++fails===3 && err) err(e); } }
+        setTimeout(tick, 4000); };
+      tick(); return ()=>{stop=true}; };
+    return {
+      collection(){ return {
+        doc(id){ return {
+          set:b=>w(()=>sb.from('wheel_spins').upsert(row(id,b))),
+          update:b=>w(()=>sb.from('wheel_spins').update(row(id,b)).eq('id',id)),
+          delete:()=>w(()=>sb.from('wheel_spins').delete().eq('id',id)),
+        }; },
+        onSnapshot(cb, err){ return poll(async()=>{
+          const {data,error}=await sb.from('wheel_spins').select('id,t,day,prize,won,name,phone').order('t').limit(5000);
+          if(error) throw error;
+          return {metadata:{fromCache:false}, docs:data.map(r=>{const {id,...d}=r; return {id, data:()=>d};})};
+        }, cb, err); },
+      }; },
+      doc(){ return {
+        set:b=>w(()=>sb.from('wheel_config').upsert({id:1, totals:b.totals, day:b.day, updated_at:new Date().toISOString()})),
+        onSnapshot(cb, err){ return poll(async()=>{
+          const {data,error}=await sb.from('wheel_config').select('totals,day').eq('id',1).maybeSingle();
+          if(error) throw error;
+          return {exists:!!data, data:()=>data};
+        }, cb, err); },
+      }; },
+    };
+  }
+  let started=false;
   async function connectStore(){
     try{
-      if(!window.claude || !window.claude.use) { setStoreNote(); return; }
-      db = await window.claude.use('db');
-      if(!db){ setStoreNote(); return; }
-      cloud = true; setStoreNote();
-      const timer = setTimeout(()=>{ $('storeNote').textContent='الحفظ السحابي بطيء الآن — البيانات المعروضة من هذا الجهاز وقد لا تكون الأحدث.'; },10000);
-      // keep anything recorded on this device before the cloud answered
+      if(!sb){ setStoreNote(); return; }
+      const {data:{session}} = await sb.auth.getSession();
+      if(!session){ setStoreNote(); $('drawer').classList.add('open'); return; }
+      const ok = await sb.rpc('is_booking_admin');
+      if(!ok.data){ setStoreNote(); $('clMsg').textContent='هذا الحساب ليس حساب مسؤول النظام.'; $('drawer').classList.add('open'); return; }
+      const probe = await sb.from('wheel_config').select('id').limit(1);
+      if(probe.error){ setStoreNote(); $('clMsg').textContent='جداول العجلة غير موجودة بعد في قاعدة البيانات.'; return; }
+      if(started) return; started=true;
+      db = makeDb(); cloud = true; setStoreNote();
       const pending = spins.slice();
       let first = true;
+      const cfg0 = await sb.from('wheel_config').select('id').eq('id',1).maybeSingle();
+      if(!cfg0.data){ try{ await db.doc('config/main').set({totals, day}) }catch(e){} }
       db.collection('spins').onSnapshot(snap=>{
-        if(!snap.metadata.fromCache) clearTimeout(timer);
         const remote = snap.docs.map(d=>({id:d.id, ...d.data()}));
         if(first){
           first=false;
           const ids = new Set(remote.map(r=>r.id));
           pending.filter(p=>!ids.has(p.id)).forEach(async p=>{ const {id,...b}=p; try{await db.collection('spins').doc(id).set(b)}catch(e){} remote.push(p); });
         }
-        spins = remote.sort((a,b)=>a.t<b.t?-1:1); saveLocal(); renderAll();
-      }, err=>{ clearTimeout(timer); cloud=false; setStoreNote(); });
+        remote.sort((a,b)=>a.t<b.t?-1:1);
+        if(JSON.stringify(remote)===JSON.stringify(spins)) return;
+        spins = remote; saveLocal(); renderAll();
+      }, ()=>{ cloud=false; setStoreNote(); toast('انقطع الاتصال بالإنترنت — يُحفظ على هذا الجهاز مؤقتاً'); });
       db.doc('config/main').onSnapshot(s=>{
-        if(s.exists && s.data().totals){ totals = Object.assign(structuredClone(DEFAULT_TOTALS), s.data().totals); day = s.data().day===2?2:1; saveLocal(); renderAll(); }
+        if(s.exists && s.data().totals){
+          const t=JSON.stringify(s.data().totals), d=s.data().day===2?2:1;
+          if(t!==JSON.stringify(totals) || d!==day){ totals = Object.assign(structuredClone(DEFAULT_TOTALS), s.data().totals); day=d; saveLocal(); renderAll(); }
+        }
       }, ()=>{});
     }catch(e){ cloud=false; setStoreNote(); }
   }
+  $('cloudLogin').addEventListener('submit', async e=>{
+    e.preventDefault(); $('clMsg').textContent='';
+    if(!sb){ $('clMsg').textContent='تعذّر الاتصال بالإنترنت.'; return; }
+    const {error} = await sb.auth.signInWithPassword({email:$('clEmail').value.trim(), password:$('clPass').value});
+    if(error){ $('clMsg').textContent='البريد أو كلمة المرور غير صحيحة.'; return; }
+    $('clPass').value=''; await connectStore(); if(cloud) toast('تم الدخول — الحفظ الآن على الإنترنت');
+  });
+  $('cloudLogout').onclick=async()=>{ try{ await sb.auth.signOut(); }catch(e){} location.reload(); };
 
   /* ================= Wheel ================= */
   const rotor = $('rotor');
