@@ -494,13 +494,13 @@
   // d1 / d2 = the number of each prize on day one / day two
   const PRIZES = [
     {id:'luck',  lines:['حظ','أوفر'],             full:'حظ أوفر'},
-    {id:'cw',    lines:['دورة مجانية','(نساء)'],   full:'دورة مجانية (نساء)', d1:4, d2:4},
-    {id:'giftk', lines:['هدية','للأطفال'],         full:'هدية أطفال', d1:6, d2:6},
-    {id:'gars',  lines:['خصم','نادي غرس'],         full:'خصم على نادي غرس', d1:2, d2:2},
+    {id:'cw',    lines:['دورة مجانية','(نساء)'],   full:'دورة مجانية (نساء)', d1:2, d2:2},
+    {id:'giftk', lines:['هدية','للأطفال'],         full:'هدية أطفال', d1:3, d2:3},
+    {id:'gars',  lines:['خصم','نادي غرس'],         full:'خصم على نادي غرس', d1:1, d2:1},
     {id:'retry', lines:['إعادة','المحاولة'],       full:'إعادة المحاولة'},
-    {id:'cm',    lines:['دورة مجانية','(رجال)'],   full:'دورة مجانية (رجال)', d1:4, d2:4},
-    {id:'gifta', lines:['هدية','للكبار'],          full:'هدية كبار', d1:6, d2:6},
-    {id:'ronaq', lines:['خصم','نادي رونق'],        full:'خصم على نادي رونق', d1:2, d2:2},
+    {id:'cm',    lines:['دورة مجانية','(رجال)'],   full:'دورة مجانية (رجال)', d1:2, d2:2},
+    {id:'gifta', lines:['هدية','للكبار'],          full:'هدية كبار', d1:3, d2:3},
+    {id:'ronaq', lines:['خصم','نادي رونق'],        full:'خصم على نادي رونق', d1:1, d2:1},
   ];
   PRIZES.forEach(p=>p.total=p.d1!=null);
   const BY = Object.fromEntries(PRIZES.map(p=>[p.id,p]));
